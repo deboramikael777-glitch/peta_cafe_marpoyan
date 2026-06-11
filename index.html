@@ -1,0 +1,1292 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="stylesheet" href="css/leaflet.css">
+    <link rel="stylesheet" href="css/qgis2web.css">
+    <link rel="stylesheet" href="css/fontawesome-all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <title>Peta Sebaran Coffee Shop - Marpoyan Damai</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            width: 100%; height: 100%;
+            padding: 0; margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: #0f172a;
+            overflow: hidden;
+        }
+
+        /* ===== LAYOUT ===== */
+        #app-wrapper {
+            display: flex;
+            flex-direction: column;
+            width: 100%; height: 100vh;
+        }
+
+        /* ===== HEADER ===== */
+        #header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            border-bottom: 1px solid rgba(139,92,246,0.3);
+            padding: 0 20px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 1000;
+        }
+        #header::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #8b5cf6, #06b6d4, transparent);
+        }
+        #header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        #header-icon {
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, #8b5cf6, #06b6d4);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px;
+        }
+        #header-text h1 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 700;
+            color: #f1f5f9;
+            line-height: 1.2;
+        }
+        #header-text p {
+            margin: 0;
+            font-size: 10px;
+            color: #94a3b8;
+            font-weight: 400;
+        }
+        #header-stats {
+            display: flex;
+            gap: 16px;
+        }
+        .stat-pill {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+        .stat-pill .stat-val {
+            font-weight: 700;
+            color: #a78bfa;
+        }
+
+        /* ===== MAIN CONTENT ===== */
+        #main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* ===== SIDEBAR ===== */
+        #sidebar {
+            width: 320px;
+            min-width: 320px;
+            background: #0f172a;
+            border-right: 1px solid rgba(139,92,246,0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: width 0.3s ease;
+            position: relative;
+            z-index: 500;
+        }
+        #sidebar.collapsed {
+            width: 0;
+            min-width: 0;
+        }
+
+        /* Sidebar Toggle Button */
+        #sidebar-toggle {
+            position: absolute;
+            top: 50%;
+            right: -16px;
+            transform: translateY(-50%);
+            width: 32px; height: 32px;
+            background: #1e293b;
+            border: 1px solid rgba(139,92,246,0.4);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            z-index: 600;
+            color: #a78bfa;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        #sidebar-toggle:hover { background: #334155; }
+
+        /* Sidebar Search + Controls */
+        #sidebar-controls {
+            padding: 14px 16px;
+            background: #1e293b;
+            border-bottom: 1px solid rgba(139,92,246,0.15);
+            flex-shrink: 0;
+        }
+        #search-wrapper {
+            position: relative;
+            margin-bottom: 10px;
+        }
+        #search-wrapper i {
+            position: absolute;
+            left: 10px; top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        #cafe-search {
+            width: 100%;
+            padding: 8px 10px 8px 30px;
+            background: #0f172a;
+            border: 1px solid rgba(139,92,246,0.3);
+            border-radius: 8px;
+            color: #f1f5f9;
+            font-size: 12px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        #cafe-search:focus { border-color: #8b5cf6; }
+        #cafe-search::placeholder { color: #475569; }
+
+        #sort-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #sort-wrapper label {
+            font-size: 11px;
+            color: #64748b;
+            white-space: nowrap;
+        }
+        #sort-select {
+            flex: 1;
+            padding: 6px 8px;
+            background: #0f172a;
+            border: 1px solid rgba(139,92,246,0.3);
+            border-radius: 8px;
+            color: #f1f5f9;
+            font-size: 11px;
+            font-family: 'Inter', sans-serif;
+            outline: none;
+            cursor: pointer;
+        }
+        #sort-select:focus { border-color: #8b5cf6; }
+        #cafe-count {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 8px;
+        }
+        #cafe-count span { color: #a78bfa; font-weight: 600; }
+
+        /* Cafe List */
+        #cafe-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        #cafe-list::-webkit-scrollbar { width: 4px; }
+        #cafe-list::-webkit-scrollbar-track { background: transparent; }
+        #cafe-list::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+
+        .cafe-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 4px;
+            border: 1px solid transparent;
+        }
+        .cafe-item:hover {
+            background: rgba(139,92,246,0.1);
+            border-color: rgba(139,92,246,0.2);
+        }
+        .cafe-item.active {
+            background: rgba(139,92,246,0.2);
+            border-color: rgba(139,92,246,0.5);
+        }
+        .cafe-item-rank {
+            font-size: 10px;
+            color: #475569;
+            min-width: 18px;
+            text-align: center;
+            font-weight: 600;
+        }
+        .cafe-item-img {
+            width: 42px; height: 42px;
+            border-radius: 8px;
+            object-fit: cover;
+            background: #1e293b;
+            flex-shrink: 0;
+            border: 1px solid rgba(255,255,255,0.07);
+        }
+        .cafe-item-info { flex: 1; min-width: 0; }
+        .cafe-item-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #f1f5f9;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            margin-bottom: 2px;
+        }
+        .cafe-item-addr {
+            font-size: 10px;
+            color: #64748b;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .cafe-item-rating {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 2px;
+            flex-shrink: 0;
+        }
+        .rating-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 12px;
+        }
+        .rating-stars-sm {
+            font-size: 8px;
+            color: #f59e0b;
+            letter-spacing: -1px;
+        }
+
+        /* ===== MAP ===== */
+        #map-container {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ===== INFO PANEL ===== */
+        #info-panel {
+            position: absolute;
+            top: 0; right: 0;
+            width: 300px;
+            height: 100%;
+            background: #0f172a;
+            border-left: 1px solid rgba(139,92,246,0.2);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.35s cubic-bezier(0.4,0,0.2,1);
+            z-index: 450;
+            overflow: hidden;
+        }
+        #info-panel.open {
+            transform: translateX(0);
+        }
+        #info-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            background: #1e293b;
+            border-bottom: 1px solid rgba(139,92,246,0.15);
+            flex-shrink: 0;
+        }
+        #info-panel-header h3 {
+            margin: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+        #info-close-btn {
+            width: 28px; height: 28px;
+            background: rgba(255,255,255,0.05);
+            border: none;
+            border-radius: 6px;
+            color: #94a3b8;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        #info-close-btn:hover { background: rgba(239,68,68,0.2); color: #f87171; }
+        #info-panel-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        #info-panel-body::-webkit-scrollbar { width: 4px; }
+        #info-panel-body::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+        #info-photo {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            border-radius: 12px;
+            margin-bottom: 14px;
+            border: 1px solid rgba(255,255,255,0.07);
+            display: none;
+            background: #1e293b;
+        }
+        #info-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin-bottom: 6px;
+        }
+        #info-rating-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .stars-large { font-size: 14px; color: #f59e0b; letter-spacing: 0; }
+        .rating-num { font-size: 13px; color: #94a3b8; }
+
+        .info-row {
+            display: flex;
+            gap: 10px;
+            padding: 9px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            align-items: flex-start;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-icon {
+            width: 28px; height: 28px;
+            background: rgba(139,92,246,0.15);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        .info-content {}
+        .info-label {
+            font-size: 10px;
+            color: #64748b;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 2px;
+        }
+        .info-value {
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.4;
+        }
+        .info-value a {
+            color: #c084fc;
+            text-decoration: none;
+        }
+        .info-value a:hover { text-decoration: underline; }
+
+        /* Layer control */
+        .leaflet-control-layers {
+            background: rgba(15,23,42,0.95) !important;
+            border: 1px solid rgba(139,92,246,0.3) !important;
+            border-radius: 10px !important;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4) !important;
+            color: #cbd5e1 !important;
+        }
+        .leaflet-control-layers-toggle {
+            background-color: #1e293b !important;
+        }
+        .leaflet-control-layers label {
+            color: #cbd5e1 !important;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 11px !important;
+        }
+        .leaflet-control-zoom a {
+            background: rgba(15,23,42,0.95) !important;
+            border-color: rgba(139,92,246,0.3) !important;
+            color: #a78bfa !important;
+        }
+        .leaflet-control-zoom a:hover { background: #1e293b !important; }
+        .leaflet-control-attribution {
+            background: rgba(15,23,42,0.7) !important;
+            color: #475569 !important;
+            font-size: 9px !important;
+        }
+        .leaflet-control-attribution a { color: #64748b !important; }
+
+        /* Toast notification */
+        #toast {
+            position: absolute;
+            bottom: 20px; left: 50%;
+            transform: translateX(-50%) translateY(60px);
+            background: rgba(30,41,59,0.95);
+            border: 1px solid rgba(139,92,246,0.4);
+            color: #f1f5f9;
+            padding: 8px 18px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            pointer-events: none;
+        }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* ===== LEGEND PANEL ===== */
+        #legend-panel {
+            position: absolute;
+            bottom: 24px;
+            left: 12px;
+            background: rgba(10,18,36,0.96);
+            border: 1px solid rgba(139,92,246,0.3);
+            border-radius: 14px;
+            padding: 0;
+            z-index: 450;
+            width: 210px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            overflow: hidden;
+            backdrop-filter: blur(8px);
+        }
+        #legend-toggle-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: rgba(139,92,246,0.12);
+            border: none;
+            border-bottom: 1px solid rgba(139,92,246,0.2);
+            cursor: pointer;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+        }
+        #legend-toggle-btn:hover { background: rgba(139,92,246,0.2); }
+        #legend-toggle-btn .legend-title-left { display: flex; align-items: center; gap: 7px; }
+        #legend-arrow { font-size: 10px; color: #7c3aed; transition: transform 0.25s; }
+        #legend-panel.collapsed #legend-arrow { transform: rotate(180deg); }
+        #legend-body {
+            padding: 12px 14px 14px;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+            max-height: 600px;
+        }
+        #legend-panel.collapsed #legend-body { max-height: 0; padding-top: 0; padding-bottom: 0; }
+        .legend-section { margin-bottom: 13px; }
+        .legend-section:last-child { margin-bottom: 0; }
+        .legend-section-title {
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: #64748b;
+            margin-bottom: 7px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 6px;
+            font-size: 11px;
+            color: #cbd5e1;
+        }
+        .legend-item:last-child { margin-bottom: 0; }
+        .leg-swatch-sq { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.12); }
+        .leg-swatch-circle { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 9px; }
+        .leg-line { width: 26px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+        .leg-line-dashed { width: 26px; height: 0; border-top: 2.5px dashed; flex-shrink: 0; }
+        .leg-area { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; border: 2px solid; background: transparent; }
+
+        /* No results */
+        #no-results {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+            color: #475569;
+        }
+        #no-results i { font-size: 28px; margin-bottom: 8px; display: block; }
+        #no-results p { font-size: 12px; margin: 0; }
+    </style>
+</head>
+<body>
+<div id="app-wrapper">
+    <!-- HEADER -->
+    <div id="header">
+        <div id="header-left">
+            <div id="header-icon">☕</div>
+            <div id="header-text">
+                <h1>Peta Sebaran Coffee Shop di Kecamatan Marpoyan Damai</h1>
+                <p>Kota Pekanbaru, Provinsi Riau</p>
+            </div>
+        </div>
+        <div id="header-stats">
+            <div class="stat-pill">Total <span class="stat-val" id="stat-total">0</span> Cafe</div>
+            <div class="stat-pill">Rata-rata Rating <span class="stat-val" id="stat-avg">-</span></div>
+        </div>
+    </div>
+
+    <!-- MAIN -->
+    <div id="main-content">
+        <!-- SIDEBAR -->
+        <div id="sidebar">
+            <div id="sidebar-toggle" title="Sembunyikan/Tampilkan Sidebar">&#8249;</div>
+
+            <div id="sidebar-controls">
+                <div id="search-wrapper">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="cafe-search" placeholder="Cari nama atau alamat cafe...">
+                </div>
+                <div id="sort-wrapper">
+                    <label>Urutkan:</label>
+                    <select id="sort-select">
+                        <option value="rating-desc">⭐ Rating Tertinggi</option>
+                        <option value="rating-asc">Rating Terendah</option>
+                        <option value="name-asc">Nama A–Z</option>
+                        <option value="name-desc">Nama Z–A</option>
+                    </select>
+                </div>
+                <div id="cafe-count">Menampilkan <span id="shown-count">0</span> dari <span id="total-count">0</span> cafe</div>
+            </div>
+
+            <div id="cafe-list">
+                <div id="no-results">
+                    <i class="fas fa-coffee"></i>
+                    <p>Cafe tidak ditemukan</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAP CONTAINER -->
+        <div id="map-container">
+            <div id="map"></div>
+
+            <!-- INFO PANEL (right side, inside map) -->
+            <div id="info-panel">
+                <div id="info-panel-header">
+                    <h3>Detail Cafe</h3>
+                    <button id="info-close-btn" title="Tutup">✕</button>
+                </div>
+                <div id="info-panel-body">
+                    <img id="info-photo" alt="Foto Cafe">
+                    <div id="info-name">-</div>
+                    <div id="info-rating-row">
+                        <div class="stars-large" id="info-stars"></div>
+                        <div class="rating-num" id="info-rating-num"></div>
+                    </div>
+                    <div id="info-details"></div>
+                </div>
+            </div>
+
+            <!-- LEGEND PANEL -->
+            <div id="legend-panel">
+                <button id="legend-toggle-btn">
+                    <span class="legend-title-left"><span class="legend-icon">🗺️</span> Legenda</span>
+                    <span id="legend-arrow">▲</span>
+                </button>
+                <div id="legend-body">
+
+                    <!-- Titik Cafe -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">Lokasi Cafe</div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-circle" style="background:#8b5cf6; border:2px solid #6d28d9;">☕</div>
+                            <span>Coffee Shop</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-circle" style="background:#f59e0b; border:2px solid #d97706;">☕</div>
+                            <span>Cafe Terpilih</span>
+                        </div>
+                    </div>
+
+                    <!-- Administrasi Kelurahan -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">Administrasi Kelurahan</div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(255,89,94,0.65);"></div>
+                            <span>Maharatu</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(106,76,147,0.65);"></div>
+                            <span>Perhentianmarpoyan</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(255,190,11,0.65);"></div>
+                            <span>Sidomulyo Timur</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(138,201,38,0.65);"></div>
+                            <span>Tangkerang Barat</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(106,173,122,0.65);"></div>
+                            <span>Tangkerang Tengah</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(25,130,196,0.65);"></div>
+                            <span>Wonorejo</span>
+                        </div>
+                    </div>
+
+                    <!-- Batas Wilayah -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">Batas Wilayah</div>
+                        <div class="legend-item">
+                            <div class="leg-line" style="background:rgba(245,255,121,0.9); height:2.5px;"></div>
+                            <span>Batas Kecamatan</span>
+                        </div>
+                        <div class="legend-item">
+                            <div class="leg-line-dashed" style="border-color:rgba(227,26,28,0.7);"></div>
+                            <span>Batas Kelurahan</span>
+                        </div>
+                    </div>
+
+                    <!-- Jaringan Jalan -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">Jaringan Jalan</div>
+                        <div class="legend-item">
+                            <div class="leg-line" style="background:rgba(0,0,0,0.55); height:2px;"></div>
+                            <span>Jalan</span>
+                        </div>
+                    </div>
+
+                    <!-- Wilayah -->
+                    <div class="legend-section">
+                        <div class="legend-section-title">Wilayah</div>
+                        <div class="legend-item">
+                            <div class="leg-swatch-sq" style="background:rgba(170,187,195,0.25); border:1px solid rgba(139,92,246,0.5);"></div>
+                            <span>Kota Pekanbaru</span>
+                        </div>
+                    </div>
+
+                    <!-- Sumber Data -->
+                    <div style="margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);font-size:9px;color:#475569;line-height:1.5;">
+                        <div>📡 Basemap: Esri Topo World</div>
+                        <div>📊 Data: Survey Lapangan 2024</div>
+                        <div>🗂️ Kec. Marpoyan Damai, Pekanbaru</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Scripts -->
+<script src="js/qgis2web_expressions.js"></script>
+<script src="js/leaflet.js"></script>
+<script src="js/leaflet-hash.js"></script>
+<script src="js/Autolinker.min.js"></script>
+<script src="js/leaflet.rotatedMarker.js"></script>
+<script src="js/leaflet.pattern.js"></script>
+<script src="data/Pekanbaru_1.js"></script>
+<script src="data/administrasidesa_2.js"></script>
+<script src="data/batasdesa_3.js"></script>
+<script src="data/jalan_4.js"></script>
+<script src="data/bataskecamatan_5.js"></script>
+<script src="data/cafe_6.js"></script>
+<script>
+// ===== INIT MAP =====
+var map = L.map('map', {
+    zoomControl: false,
+    maxZoom: 28,
+    minZoom: 1
+}).fitBounds([[0.428, 101.284],[0.592, 101.577]]);
+
+L.control.zoom({ position: 'topleft' }).addTo(map);
+
+var autolinker = new Autolinker({ truncate: { length: 30, location: 'smart' } });
+
+// ===== ESRI TOPO =====
+map.createPane('pane_EsriTopoWorld_0');
+map.getPane('pane_EsriTopoWorld_0').style.zIndex = 400;
+var layer_EsriTopoWorld_0 = L.tileLayer(
+    'http://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    { pane: 'pane_EsriTopoWorld_0', opacity: 1.0, minZoom: 1, maxZoom: 28, maxNativeZoom: 20 }
+).addTo(map);
+
+// ===== PEKANBARU LAYER (opacity 25%) =====
+map.createPane('pane_Pekanbaru_1');
+map.getPane('pane_Pekanbaru_1').style.zIndex = 401;
+var layer_Pekanbaru_1 = new L.geoJson(json_Pekanbaru_1, {
+    pane: 'pane_Pekanbaru_1',
+    interactive: false,
+    style: function() {
+        return {
+            pane: 'pane_Pekanbaru_1',
+            opacity: 0.4,
+            color: 'rgba(139,92,246,0.6)',
+            weight: 1.5,
+            fill: true,
+            fillOpacity: 0.25,
+            fillColor: 'rgba(170,187,195,1.0)',
+        };
+    }
+}).addTo(map);
+
+// ===== ADMINISTRASI DESA =====
+var desaColors = {
+    'Maharatu': 'rgba(255,89,94,0.7)',
+    'Perhentianmarpoyan': 'rgba(106,76,147,0.7)',
+    'Sidomulyo Timur': 'rgba(255,190,11,0.7)',
+    'Tangkerang Barat': 'rgba(138,201,38,0.7)',
+    'Tangkerang Tengah': 'rgba(106,173,122,0.7)',
+    'Wonorejo': 'rgba(25,130,196,0.7)',
+};
+map.createPane('pane_administrasidesa_2');
+map.getPane('pane_administrasidesa_2').style.zIndex = 402;
+var layer_administrasidesa_2 = new L.geoJson(json_administrasidesa_2, {
+    pane: 'pane_administrasidesa_2',
+    interactive: false,
+    style: function(feature) {
+        var kd = feature.properties['WADMKD'];
+        return {
+            pane: 'pane_administrasidesa_2',
+            stroke: false,
+            fill: true,
+            fillOpacity: 0.55,
+            fillColor: desaColors[kd] || 'rgba(227,97,201,0.6)',
+        };
+    }
+}).addTo(map);
+
+// ===== BATAS DESA =====
+map.createPane('pane_batasdesa_3');
+map.getPane('pane_batasdesa_3').style.zIndex = 403;
+var layer_batasdesa_3 = new L.geoJson(json_batasdesa_3, {
+    pane: 'pane_batasdesa_3',
+    interactive: false,
+    style: function() {
+        return {
+            pane: 'pane_batasdesa_3',
+            opacity: 0.7,
+            color: 'rgba(227,26,28,0.8)',
+            dashArray: '5,4',
+            lineCap: 'round',
+            weight: 1.5,
+            fillOpacity: 0,
+        };
+    }
+}).addTo(map);
+
+// ===== JALAN (opacity 20%) =====
+map.createPane('pane_jalan_4');
+map.getPane('pane_jalan_4').style.zIndex = 404;
+var layer_jalan_4 = new L.geoJson(json_jalan_4, {
+    pane: 'pane_jalan_4',
+    interactive: false,
+    style: function() {
+        return {
+            pane: 'pane_jalan_4',
+            opacity: 0.2,
+            color: 'rgba(0,0,0,1.0)',
+            weight: 1.0,
+            fillOpacity: 0,
+        };
+    }
+}).addTo(map);
+
+// ===== NAMA JALAN - SMART LABEL SYSTEM =====
+// Hanya jalan utama yang ditampilkan; zoom-aware; rotasi mengikuti arah jalan
+// Label muncul SATU per nama jalan, dipilih dari segmen terpanjang
+
+var roadLabelLayer = L.layerGroup().addTo(map);
+
+// Prioritas highway (1 = paling penting)
+var ROAD_PRIORITY = {
+    'trunk': 1, 'trunk_link': 1,
+    'primary': 2, 'primary_link': 2,
+    'secondary': 3, 'secondary_link': 3,
+    'tertiary': 4, 'tertiary_link': 4,
+    'residential': 5,
+    'unclassified': 5,
+};
+
+// Zoom minimum per prioritas — lebih ketat agar tidak terlalu ramai
+var ZOOM_THRESHOLD = {
+    1: 13,   // trunk/primary: muncul di zoom 13+
+    2: 14,   // primary
+    3: 15,   // secondary
+    4: 16,   // tertiary
+    5: 17,   // residential (hanya saat zoom sangat dalam)
+};
+
+// Fungsi hitung panjang segmen dalam meter (approx)
+function roadLength(coords) {
+    if (!coords || coords.length < 2) return 0;
+    var len = 0;
+    for (var i = 1; i < coords.length; i++) {
+        var dx = (coords[i][0] - coords[i-1][0]) * 111320 * Math.cos(coords[i][1] * Math.PI / 180);
+        var dy = (coords[i][1] - coords[i-1][1]) * 110540;
+        len += Math.sqrt(dx * dx + dy * dy);
+    }
+    return len;
+}
+
+// Fungsi hitung sudut rotasi dari koordinat (hasil: -90..90 deg, teks tidak terbalik)
+function calcBearing(coords) {
+    if (!coords || coords.length < 2) return 0;
+    var mid = Math.floor(coords.length / 2);
+    var p1 = coords[Math.max(0, mid - 1)];
+    var p2 = coords[Math.min(coords.length - 1, mid + 1)];
+    var dx = p2[0] - p1[0];
+    var dy = p2[1] - p1[1];
+    var angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (angle > 90) angle -= 180;
+    if (angle < -90) angle += 180;
+    return angle;
+}
+
+// Kumpulkan data per nama jalan
+var roadSegments = {};
+
+layer_jalan_4.eachLayer(function(layer) {
+    var p = layer.feature.properties;
+    var name = (p['name'] || '').trim();
+    var hw = p['highway'] || '';
+    var priority = ROAD_PRIORITY[hw] || 99;
+
+    // Hanya proses jalan yang dikenal dan cukup penting
+    if (!name || name === 'null' || priority >= 99) return;
+
+    var geom = layer.feature.geometry;
+    if (!geom) return;
+    var coords = geom.coordinates;
+    if (!coords || coords.length < 2) return;
+
+    var len = roadLength(coords);
+    // Jalan terlalu pendek tidak perlu label (< 80m untuk residential, < 200m untuk mayor)
+    var minLen = priority <= 4 ? 200 : 80;
+    if (len < minLen) return;
+
+    var angle = calcBearing(coords);
+    var centerIdx = Math.floor(coords.length / 2);
+    var centerLng = coords[centerIdx][0];
+    var centerLat = coords[centerIdx][1];
+
+    if (!roadSegments[name]) roadSegments[name] = [];
+    roadSegments[name].push({ priority: priority, length: len, centerLat: centerLat, centerLng: centerLng, angle: angle });
+});
+
+// Pilih satu segmen terbaik (prioritas tertinggi, lalu terpanjang) per nama
+var finalLabels = [];
+Object.keys(roadSegments).forEach(function(name) {
+    var segs = roadSegments[name];
+    segs.sort(function(a, b) { return a.priority - b.priority || b.length - a.length; });
+    var best = segs[0];
+    finalLabels.push({ name: name, priority: best.priority, centerLat: best.centerLat, centerLng: best.centerLng, angle: best.angle });
+});
+
+// Buat marker label dengan DivIcon + rotasi CSS
+var roadLabelMarkers = [];
+finalLabels.forEach(function(rl) {
+    var minZoom = ZOOM_THRESHOLD[rl.priority] || 17;
+
+    // Style berdasarkan prioritas
+    var fontSize, fontWeight, opacity, textColor, textShadow;
+    if (rl.priority <= 2) {
+        fontSize = '9.5px'; fontWeight = '600'; opacity = 0.55;
+        textColor = '#1a2744';
+        textShadow = '0 0 3px rgba(255,255,255,0.9), 0 0 6px rgba(255,255,255,0.6)';
+    } else if (rl.priority <= 4) {
+        fontSize = '8.5px'; fontWeight = '500'; opacity = 0.45;
+        textColor = '#2c3e50';
+        textShadow = '0 0 3px rgba(255,255,255,0.85), 0 0 5px rgba(255,255,255,0.5)';
+    } else {
+        fontSize = '7.5px'; fontWeight = '400'; opacity = 0.35;
+        textColor = '#34495e';
+        textShadow = '0 0 2px rgba(255,255,255,0.9)';
+    }
+
+    var html = '<div style="'
+        + 'transform: rotate(' + rl.angle + 'deg);'
+        + 'transform-origin: center center;'
+        + 'white-space: nowrap;'
+        + 'font-size:' + fontSize + ';'
+        + 'font-weight:' + fontWeight + ';'
+        + 'font-family: \'Inter\', sans-serif;'
+        + 'color:' + textColor + ';'
+        + 'opacity:' + opacity + ';'
+        + 'text-shadow:' + textShadow + ';'
+        + 'letter-spacing: 0.02em;'
+        + 'pointer-events: none;'
+        + 'user-select: none;'
+        + '">' + rl.name + '</div>';
+
+    var marker = L.marker([rl.centerLat, rl.centerLng], {
+        icon: L.divIcon({
+            className: '',
+            html: html,
+            iconSize: [1, 1],
+            iconAnchor: [0, 0]
+        }),
+        interactive: false,
+        zIndexOffset: -2000
+    });
+
+    marker._minZoom = minZoom;
+    roadLabelMarkers.push(marker);
+});
+
+// Update visibilitas label saat zoom berubah
+function updateRoadLabels() {
+    var z = map.getZoom();
+    roadLabelMarkers.forEach(function(marker) {
+        var shouldShow = z >= marker._minZoom;
+        var isShown = roadLabelLayer.hasLayer(marker);
+        if (shouldShow && !isShown) roadLabelLayer.addLayer(marker);
+        else if (!shouldShow && isShown) roadLabelLayer.removeLayer(marker);
+    });
+}
+
+map.on('zoomend', updateRoadLabels);
+updateRoadLabels();
+
+// ===== BATAS KECAMATAN =====
+map.createPane('pane_bataskecamatan_5');
+map.getPane('pane_bataskecamatan_5').style.zIndex = 405;
+var layer_bataskecamatan_5 = new L.geoJson(json_bataskecamatan_5, {
+    pane: 'pane_bataskecamatan_5',
+    interactive: false,
+    style: function() {
+        return {
+            pane: 'pane_bataskecamatan_5',
+            opacity: 1,
+            color: 'rgba(245,255,121,1.0)',
+            weight: 2.5,
+            fillOpacity: 0,
+        };
+    }
+}).addTo(map);
+
+// ===== KELURAHAN LABEL (DivIcon, zoom-aware) =====
+var kelurahanLabelLayer = L.layerGroup().addTo(map);
+var kelurahanLabelMarkers = [];
+
+layer_administrasidesa_2.eachLayer(function(layer) {
+    var name = layer.feature.properties['WADMKD'];
+    if (!name) return;
+
+    // Hitung centroid dari polygon
+    var bounds = layer.getBounds();
+    var center = bounds.getCenter();
+
+    var marker = L.marker([center.lat, center.lng], {
+        icon: L.divIcon({
+            className: '',
+            html: '<div style="'
+                + 'font-size:10px;'
+                + 'font-weight:700;'
+                + 'font-family:\'Inter\',sans-serif;'
+                + 'color:#0f172a;'
+                + 'text-shadow: 0 0 4px rgba(255,255,255,1), 0 0 8px rgba(255,255,255,0.8);'
+                + 'white-space:nowrap;'
+                + 'pointer-events:none;'
+                + 'opacity:0.85;'
+                + 'letter-spacing:0.03em;'
+                + 'text-transform:uppercase;'
+                + '">' + name + '</div>',
+            iconSize: [1, 1],
+            iconAnchor: [0, 8]
+        }),
+        interactive: false,
+        zIndexOffset: -500
+    });
+    marker._minZoom = 13;
+    kelurahanLabelMarkers.push(marker);
+});
+
+function updateKelurahanLabels() {
+    var z = map.getZoom();
+    kelurahanLabelMarkers.forEach(function(m) {
+        var show = z >= m._minZoom;
+        if (show && !kelurahanLabelLayer.hasLayer(m)) kelurahanLabelLayer.addLayer(m);
+        else if (!show && kelurahanLabelLayer.hasLayer(m)) kelurahanLabelLayer.removeLayer(m);
+    });
+}
+map.on('zoomend', updateKelurahanLabels);
+updateKelurahanLabels();
+
+// ===== GOOGLE DRIVE URL CONVERTER =====
+function convertGDriveUrl(url) {
+    if (!url) return null;
+    var match = url.match(/\/file\/d\/([^\/\?]+)/);
+    if (match) return 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w400';
+    return url;
+}
+
+// ===== CAFE LAYER =====
+map.createPane('pane_cafe_6');
+map.getPane('pane_cafe_6').style.zIndex = 406;
+
+// SVG icons
+function makeCafeIcon(selected) {
+    var color = selected ? '#f59e0b' : '#8b5cf6';
+    var border = selected ? '#d97706' : '#6d28d9';
+    var size = selected ? 22 : 16;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + size + '" viewBox="0 0 24 24">'
+        + '<circle cx="12" cy="12" r="10" fill="' + color + '" stroke="' + border + '" stroke-width="2"/>'
+        + '<text x="12" y="16" text-anchor="middle" font-size="12" fill="white">☕</text>'
+        + '</svg>';
+    return L.divIcon({
+        html: svg,
+        className: '',
+        iconSize: [size, size],
+        iconAnchor: [size/2, size/2]
+    });
+}
+
+var cafeMarkers = {};
+var selectedMarkerId = null;
+
+function selectCafe(fid, fly) {
+    // Reset previous
+    if (selectedMarkerId !== null && cafeMarkers[selectedMarkerId]) {
+        cafeMarkers[selectedMarkerId].setIcon(makeCafeIcon(false));
+    }
+    selectedMarkerId = fid;
+    if (cafeMarkers[fid]) {
+        cafeMarkers[fid].setIcon(makeCafeIcon(true));
+        if (fly) {
+            map.flyTo(cafeMarkers[fid].getLatLng(), 16, { duration: 0.8 });
+        }
+    }
+    // Update sidebar active
+    document.querySelectorAll('.cafe-item').forEach(function(el) {
+        el.classList.toggle('active', el.dataset.fid === String(fid));
+    });
+    // Scroll sidebar item into view
+    var activeItem = document.querySelector('.cafe-item.active');
+    if (activeItem) activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function openInfoPanel(p) {
+    var panel = document.getElementById('info-panel');
+    panel.classList.add('open');
+
+    var fotoRaw = (p['Foto'] || '').trim();
+    var fotoUrl = convertGDriveUrl(fotoRaw);
+    var imgEl = document.getElementById('info-photo');
+    if (fotoUrl) {
+        imgEl.src = fotoUrl;
+        imgEl.style.display = 'block';
+        imgEl.onerror = function() { this.style.display = 'none'; };
+    } else {
+        imgEl.style.display = 'none';
+    }
+
+    document.getElementById('info-name').textContent = p['NAMA_COFFEE_SHOP'] || '-';
+
+    var rating = parseFloat(p['Rating']) || 0;
+    // Clamp rating to 0–5 for display
+    if (rating > 5) rating = 5;
+    var starsHtml = '';
+    for (var s = 1; s <= 5; s++) {
+        starsHtml += (s <= Math.round(rating)) ? '★' : '☆';
+    }
+    document.getElementById('info-stars').innerHTML = starsHtml;
+    document.getElementById('info-rating-num').textContent = (rating > 0 ? rating.toFixed(1) : '-') + ' / 5';
+
+    var ig = (p['Instagram'] || '').trim().replace(/^@/, '').replace(/\n/g, '');
+    var igHtml = (ig && ig !== '-')
+        ? '<a href="https://instagram.com/' + ig + '" target="_blank">@' + ig + '</a>'
+        : '-';
+
+    document.getElementById('info-details').innerHTML =
+        '<div class="info-row"><div class="info-icon">📍</div><div class="info-content"><div class="info-label">Alamat</div><div class="info-value">' + (p['Alamat'] || '-') + '</div></div></div>'
+        + '<div class="info-row"><div class="info-icon">🕐</div><div class="info-content"><div class="info-label">Jam Buka</div><div class="info-value">' + (p['Jam Oprasional'] || '-') + '</div></div></div>'
+        + '<div class="info-row"><div class="info-icon">✨</div><div class="info-content"><div class="info-label">Fasilitas</div><div class="info-value">' + (p['Fasilitas'] || '-') + '</div></div></div>'
+        + '<div class="info-row"><div class="info-icon">📞</div><div class="info-content"><div class="info-label">Reservasi</div><div class="info-value">' + (p['Reservasi'] || '-') + '</div></div></div>'
+        + '<div class="info-row"><div class="info-icon">📸</div><div class="info-content"><div class="info-label">Instagram</div><div class="info-value">' + igHtml + '</div></div></div>';
+}
+
+var layer_cafe_6 = new L.geoJson(json_cafe_6, {
+    pane: 'pane_cafe_6',
+    interactive: true,
+    pointToLayer: function(feature, latlng) {
+        var fid = feature.properties['fid'];
+        var marker = L.marker(latlng, { icon: makeCafeIcon(false) });
+        cafeMarkers[fid] = marker;
+        marker.on('click', function() {
+            selectCafe(fid, false);
+            openInfoPanel(feature.properties);
+        });
+        return marker;
+    }
+}).addTo(map);
+
+// ===== SIDEBAR CAFE LIST =====
+var allCafes = [];
+layer_cafe_6.eachLayer(function(layer) {
+    var p = layer.feature.properties;
+    var r = parseFloat(p['Rating']) || 0;
+    if (r > 5) r = 5;
+    allCafes.push({
+        fid: p['fid'],
+        name: (p['NAMA_COFFEE_SHOP'] || '').trim(),
+        addr: (p['Alamat'] || '').trim(),
+        rating: r,
+        foto: convertGDriveUrl((p['Foto'] || '').trim()),
+        props: p
+    });
+});
+
+// Stat total
+document.getElementById('stat-total').textContent = allCafes.length;
+document.getElementById('total-count').textContent = allCafes.length;
+var avgRating = allCafes.reduce(function(a,b){ return a + b.rating; }, 0) / allCafes.length;
+document.getElementById('stat-avg').textContent = avgRating.toFixed(1);
+
+function renderStarsSm(rating) {
+    var html = '';
+    for (var i = 1; i <= 5; i++) html += (i <= Math.round(rating)) ? '★' : '☆';
+    return html;
+}
+
+function renderSidebar(cafes) {
+    var list = document.getElementById('cafe-list');
+    var noRes = document.getElementById('no-results');
+    document.getElementById('shown-count').textContent = cafes.length;
+
+    if (cafes.length === 0) {
+        noRes.style.display = 'block';
+        // Remove old items
+        list.querySelectorAll('.cafe-item').forEach(function(el){ el.remove(); });
+        return;
+    }
+    noRes.style.display = 'none';
+    list.querySelectorAll('.cafe-item').forEach(function(el){ el.remove(); });
+
+    cafes.forEach(function(cafe, idx) {
+        var item = document.createElement('div');
+        item.className = 'cafe-item';
+        item.dataset.fid = cafe.fid;
+        if (cafe.fid === selectedMarkerId) item.classList.add('active');
+
+        var imgSrc = cafe.foto || '';
+        var ratingDisplay = cafe.rating > 0 ? cafe.rating.toFixed(1) : '?';
+
+        item.innerHTML =
+            '<div class="cafe-item-rank">' + (idx + 1) + '</div>'
+            + '<img class="cafe-item-img" src="' + imgSrc + '" onerror="this.src=\'\';" alt="">'
+            + '<div class="cafe-item-info">'
+            +   '<div class="cafe-item-name">' + cafe.name + '</div>'
+            +   '<div class="cafe-item-addr">' + cafe.addr + '</div>'
+            + '</div>'
+            + '<div class="cafe-item-rating">'
+            +   '<div class="rating-badge">' + ratingDisplay + '</div>'
+            +   '<div class="rating-stars-sm">' + renderStarsSm(cafe.rating) + '</div>'
+            + '</div>';
+
+        item.addEventListener('click', function() {
+            selectCafe(cafe.fid, true);
+            openInfoPanel(cafe.props);
+        });
+        list.appendChild(item);
+    });
+}
+
+function getFilteredSorted() {
+    var q = document.getElementById('cafe-search').value.toLowerCase().trim();
+    var sort = document.getElementById('sort-select').value;
+
+    var filtered = allCafes.filter(function(c) {
+        if (!q) return true;
+        return c.name.toLowerCase().includes(q) || c.addr.toLowerCase().includes(q);
+    });
+
+    filtered.sort(function(a, b) {
+        if (sort === 'rating-desc') return b.rating - a.rating;
+        if (sort === 'rating-asc') return a.rating - b.rating;
+        if (sort === 'name-asc') return a.name.localeCompare(b.name);
+        if (sort === 'name-desc') return b.name.localeCompare(a.name);
+        return 0;
+    });
+    return filtered;
+}
+
+document.getElementById('cafe-search').addEventListener('input', function() {
+    renderSidebar(getFilteredSorted());
+});
+document.getElementById('sort-select').addEventListener('change', function() {
+    renderSidebar(getFilteredSorted());
+});
+
+// Initial render
+renderSidebar(getFilteredSorted());
+
+// ===== INFO PANEL CLOSE =====
+document.getElementById('info-close-btn').addEventListener('click', function() {
+    document.getElementById('info-panel').classList.remove('open');
+    if (selectedMarkerId !== null && cafeMarkers[selectedMarkerId]) {
+        cafeMarkers[selectedMarkerId].setIcon(makeCafeIcon(false));
+    }
+    selectedMarkerId = null;
+    document.querySelectorAll('.cafe-item').forEach(function(el){ el.classList.remove('active'); });
+});
+
+// ===== SIDEBAR TOGGLE =====
+var sidebarOpen = true;
+document.getElementById('sidebar-toggle').addEventListener('click', function() {
+    sidebarOpen = !sidebarOpen;
+    var sb = document.getElementById('sidebar');
+    var btn = document.getElementById('sidebar-toggle');
+    if (sidebarOpen) {
+        sb.classList.remove('collapsed');
+        btn.innerHTML = '&#8249;';
+    } else {
+        sb.classList.add('collapsed');
+        btn.innerHTML = '&#8250;';
+    }
+    setTimeout(function(){ map.invalidateSize(); }, 350);
+});
+
+// Close info panel on map click (blank area)
+map.on('click', function() {
+    document.getElementById('info-panel').classList.remove('open');
+    if (selectedMarkerId !== null && cafeMarkers[selectedMarkerId]) {
+        cafeMarkers[selectedMarkerId].setIcon(makeCafeIcon(false));
+    }
+    selectedMarkerId = null;
+    document.querySelectorAll('.cafe-item').forEach(function(el){ el.classList.remove('active'); });
+});
+
+// ===== LEGEND TOGGLE =====
+document.getElementById('legend-toggle-btn').addEventListener('click', function() {
+    var panel = document.getElementById('legend-panel');
+    panel.classList.toggle('collapsed');
+});
+
+// Invalidate on resize
+window.addEventListener('resize', function(){ map.invalidateSize(); });
+</script>
+</body>
+</html>
